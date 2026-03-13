@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>স্মার্ট এন্ট্রি ফরম</title>
+    <style>
+        :root { 
+            --primary: #1a73e8; 
+            --suggestion-bg: #1e293b; 
+            --item-bg: #334155;
+            --text-white: #f8fafc;
+            --loader-color: #38bdf8;
+        }
+        
+        body { font-family: 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 15px; display: flex; justify-content: center; }
+        .form-card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h3 { text-align: center; color: var(--primary); margin: 0 0 20px 0; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+        
+        form { display: grid; grid-template-columns: 1fr; gap: 15px; position: relative; }
+        .input-wrapper { position: relative; width: 100%; }
+        label { font-weight: 700; font-size: 14px; color: #475569; margin-bottom: 6px; display: block; }
+        
+        input { 
+            padding: 13px; border: 2px solid #cbd5e1; border-radius: 10px; width: 100%; 
+            box-sizing: border-box; font-size: 16px; outline: none; transition: 0.3s; background: #fff;
+            padding-right: 40px;
+        }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,115,232,0.1); }
+
+        /* লোডিং চাকা */
+        .loader {
+            position: absolute; right: 12px; top: 38px;
+            width: 18px; height: 18px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--loader-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+            z-index: 5;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* সাজেশন বক্স - সবসময় উপরে দেখানোর জন্য */
+        .suggestion-box {
+            position: absolute; 
+            left: 0; 
+            right: 0; 
+            bottom: 100%; /* ইনপুট বক্সের ঠিক উপরে */
+            margin-bottom: 10px; /* ইনপুট থেকে সামান্য দূরত্ব */
+            background: var(--suggestion-bg); 
+            border-radius: 12px; 
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.5); /* শ্যাডো উল্টো দিকে */
+            z-index: 10000; 
+            max-height: 180px; 
+            overflow-y: auto; 
+            display: none;
+            padding: 8px; 
+            border: 1px solid #475569;
+        }
+
+        .suggestion-item {
+            padding: 12px 15px; cursor: pointer; border-radius: 8px;
+            font-size: 15px; margin-bottom: 5px; font-weight: 500;
+            background: var(--item-bg); color: var(--text-white); 
+            transition: 0.2s ease; border-left: 5px solid var(--loader-color);
+        }
+        .suggestion-item:hover { background: #0ea5e9; transform: scale(1.01); }
+
+        .save-btn { 
+            background: linear-gradient(135deg, #1a73e8, #0d47a1); 
+            color: white; border: none; padding: 15px; border-radius: 12px; 
+            cursor: pointer; font-size: 18px; font-weight: bold; width: 100%; margin-top: 10px;
+        }
+        .save-btn:disabled { background: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <div class="form-card">
+        <h3>তথ্য এন্ট্রি ফরম</h3>
+        <form id="entryForm" autocomplete="off">
+            <div class="input-wrapper">
+                <label>👤 শিক্ষার্থীর নাম:</label>
+                <input type="text" id="name" required placeholder="নাম লিখুন">
+            </div>
+            
+            <div class="input-wrapper">
+                <label>📅 তারিখ:</label>
+                <input type="date" id="date" required>
+            </div>
+            
+            <div class="input-wrapper">
+                <label>📚 কোর্স:</label>
+                <input type="text" id="course" placeholder="টাইপ করুন..." required>
+                <div id="courseLoader" class="loader"></div>
+                <div id="courseOptions" class="suggestion-box"></div>
+            </div>
+            
+            <div class="input-wrapper">
+                <label>🔢 ব্যাচ নং:</label>
+                <input type="text" id="batch" inputmode="numeric" pattern="[0-9]*" placeholder="ব্যাচ..." required>
+                <div id="batchOptions" class="suggestion-box"></div>
+            </div>
+            
+            <div class="input-wrapper">
+                <label>📞 ফোন নম্বর:</label>
+                <input type="tel" id="phone" inputmode="tel" required placeholder="ফোন নম্বর">
+            </div>
+            
+            <div class="input-wrapper">
+                <label>💰 টাকা:</label>
+                <input type="number" id="amount" inputmode="numeric" required placeholder="টাকার অঙ্ক">
+            </div>
+            
+            <div class="input-wrapper">
+                <label>📝 বিবরণ:</label>
+                <input type="text" id="desc" placeholder="পেমেন্ট বিবরণ" required>
+                <div id="descOptions" class="suggestion-box"></div>
+            </div>
+            
+            <button type="submit" id="subBtn" class="save-btn">💾 ডাটা সেভ করুন</button>
+        </form>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzitKbHyJbNPlXP7pnW0HJ0lm25y44FOjJ2tNywZGT_HRm0HZAU594JNDA97rYWtMOs/exec"; 
+        let allData = [];
+
+        document.getElementById('date').valueAsDate = new Date();
+
+        async function fetchInitialData() {
+            const loader = document.getElementById('courseLoader');
+            loader.style.display = 'block';
+            try {
+                const response = await fetch(SCRIPT_URL);
+                allData = await response.json();
+                setupCustomSuggestions('course', 'courseOptions', 'কোর্স');
+            } catch (e) { console.error("ডাটা লোড হয়নি"); }
+            finally { loader.style.display = 'none'; }
+        }
+        fetchInitialData();
+
+        function setupCustomSuggestions(inputId, boxId, key, filterFn = null) {
+            const input = document.getElementById(inputId);
+            const box = document.getElementById(boxId);
+
+            const showSuggestions = () => {
+                const val = input.value.trim().toLowerCase();
+                box.innerHTML = '';
+                let list = filterFn ? filterFn() : [...new Set(allData.map(item => item[key]))].filter(Boolean);
+                const filtered = list.filter(item => item.toString().toLowerCase().includes(val));
+
+                if (filtered.length > 0) {
+                    box.style.display = 'block';
+                    filtered.forEach(text => {
+                        const div = document.createElement('div');
+                        div.className = 'suggestion-item';
+                        div.innerText = text;
+                        div.onclick = (e) => {
+                            e.stopPropagation();
+                            input.value = text;
+                            box.style.display = 'none';
+                            if(inputId === 'course') updateRelatedFields(text);
+                        };
+                        box.appendChild(div);
+                    });
+                } else { box.style.display = 'none'; }
+            };
+
+            input.addEventListener('input', showSuggestions);
+            input.addEventListener('focus', showSuggestions);
+            
+            document.addEventListener('click', (e) => {
+                if (!input.contains(e.target) && !box.contains(e.target)) box.style.display = 'none';
+            });
+        }
+
+        function updateRelatedFields(selectedCourse) {
+            const filtered = allData.filter(item => item['কোর্স'] === selectedCourse);
+            setupCustomSuggestions('batch', 'batchOptions', 'ব্যাচ', () => {
+                return [...new Set(filtered.map(item => parseInt(item['ব্যাচ'])))].filter(n => !isNaN(n)).sort((a,b) => b-a).slice(0,5);
+            });
+            setupCustomSuggestions('desc', 'descOptions', 'বিবরণ', () => {
+                return [...new Set(filtered.map(item => item['বিবরণ']))].filter(Boolean);
+            });
+        }
+
+        document.getElementById('entryForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('subBtn');
+            btn.innerText = "⏳ সেভ হচ্ছে..."; btn.disabled = true;
+
+            const record = {
+                "তারিখ": document.getElementById('date').value,
+                "কোর্স": document.getElementById('course').value,
+                "ব্যাচ": document.getElementById('batch').value,
+                "শিক্ষার্থী": document.getElementById('name').value,
+                "ফোন": document.getElementById('phone').value,
+                "টাকা": document.getElementById('amount').value,
+                "বিবরণ": document.getElementById('desc').value
+            };
+
+            try {
+                await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(record) });
+                alert('✅ সফলভাবে সেভ হয়েছে!');
+                document.getElementById('entryForm').reset();
+                document.getElementById('date').valueAsDate = new Date();
+                fetchInitialData();
+            } catch(err) { alert('❌ ত্রুটি হয়েছে!'); }
+            finally { btn.innerText = "💾 ডাটা সেভ করুন"; btn.disabled = false; }
+        };
+    </script>
+</body>
+</html>
